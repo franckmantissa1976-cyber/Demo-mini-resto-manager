@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Le Jardin d'Ébène — Resto Manager Pro v3</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-stone-100 text-stone-900 min-h-screen">
+  <div id="app" class="max-w-5xl mx-auto p-4 sm:p-6"></div>
+
+  <script>
+    const STORAGE_KEY = "jardin_ebene_resto_manager_v3";
+
+    const DEFAULT_DISHES = [
+      {
+        id: 1,
+        name: "Saka-Saka Royal & Poisson Braisé",
+        category: "Plats",
+        price: 6500,
+        available: true,
+        dailySpecial: true,
+        desc: "Feuilles de manioc mijotées à l'huile rouge et poisson frais braisé."
+      },
+      {
+        id: 2,
+        name: "Poulet DG Maison",
+        category: "Plats",
+        price: 7500,
+        available: true,
+        dailySpecial: true,
+        desc: "Poulet sauté aux plantains mûrs, légumes croquants et épices douces."
+      },
+      {
+        id: 3,
+        name: "Maboké de Capitaine",
+        category: "Plats",
+        price: 8000,
+        available: true,
+        dailySpecial: false,
+        desc: "Capitaine cuit à l'étouffée en feuille de marantacée, citron et piment doux."
+      },
+      {
+        id: 4,
+        name: "Brochettes de Bœuf Marinées",
+        category: "Plats",
+        price: 5500,
+        available: true,
+        dailySpecial: false,
+        desc: "Trois brochettes grillées au feu de bois avec sauce oignon-tomate."
+      },
+      {
+        id: 5,
+        name: "Riz Blanc Parfumé",
+        category: "Accompagnements",
+        price: 1500,
+        available: true,
+        dailySpecial: false,
+        desc: "Riz vapeur léger pour accompagner vos plats et sauces."
+      },
+      {
+        id: 6,
+        name: "Alloco Doré (Bananes Plantains)",
+        category: "Accompagnements",
+        price: 2000,
+        available: true,
+        dailySpecial: true,
+        desc: "Tranches de plantain frites dorées et croustillantes."
+      },
+      {
+        id: 7,
+        name: "Foutou Banane / Chikwangue",
+        category: "Accompagnements",
+        price: 1500,
+        available: true,
+        dailySpecial: false,
+        desc: "Accompagnement traditionnel chaud servi à la demande."
+      },
+      {
+        id: 8,
+        name: "Bissap Frais Menthe",
+        category: "Boissons",
+        price: 1500,
+        available: true,
+        dailySpecial: true,
+        desc: "Infusion d'hibiscus glacée maison parfumée à la menthe."
+      },
+      {
+        id: 9,
+        name: "Jus de Gingembre Citron",
+        category: "Boissons",
+        price: 1500,
+        available: true,
+        dailySpecial: false,
+        desc: "Gingembre frais pressé, pointe de citron vert et sucre de canne."
+      },
+      {
+        id: 10,
+        name: "Eau Minérale Fraîche (1L)",
+        category: "Boissons",
+        price: 1000,
+        available: true,
+        dailySpecial: false,
+        desc: "Bouteille fraîche servie à table."
+      }
+    ];
+
+    function buildFreshState() {
+      const tables = {};
+      for (let i = 1; i <= 15; i++) {
+        tables[`Table ${i}`] = {
+          status: "libre",
+          total: 0,
+          items: [],
+          method: null,
+          qrScanned: false
+        };
+      }
+      tables["À emporter"] = {
+        status: "libre",
+        total: 0,
+        items: [],
+        method: null,
+        qrScanned: false
+      };
+
+      tables["Table 2"] = {
+        status: "paye",
+        total: 8000,
+        items: [
+          { name: "Saka-Saka Royal & Poisson Braisé", qty: 1, price: 6500 },
+          { name: "Bissap Frais Menthe", qty: 1, price: 1500 }
+        ],
+        method: "MTN MoMo",
+        qrScanned: true
+      };
+      tables["Table 5"] = {
+        status: "especes",
+        total: 9500,
+        items: [
+          { name: "Poulet DG Maison", qty: 1, price: 7500 },
+          { name: "Alloco Doré (Bananes Plantains)", qty: 1, price: 2000 }
+        ],
+        method: "Espèces",
+        qrScanned: false
+      };
+
+      return {
+        view: "client",
+        clientScreen: "home",
+        selectedTable: "Table 1",
+        clientName: "",
+        qrUnlocked: false,
+        qrTableScanned: null,
+        menuMode: "carte",
+        categoryFilter: "Tout",
+        searchQuery: "",
+        cart: [],
+        paymentMethod: "MTN MoMo",
+        phoneNumber: "",
+        lastReceipt: null,
+        dishes: JSON.parse(JSON.stringify(DEFAULT_DISHES)),
+        tables,
+        totals: {
+          momo: 8000,
+          airtel: 0,
+          especes: 0
+        },
+        managerUnlocked: false,
+        managerTab: "tables",
+        qrAtelierTable: "Table 4",
+        zHistory: [],
+        modal: null
+      };
+    }
+
+    let state = loadState();
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          return Object.assign(buildFreshState(), parsed);
+        }
+      } catch (e) {}
+      return buildFreshState();
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {}
+    }
+
+    function formatFCFA(n) {
+      return Number(n || 0).toLocaleString("fr-FR") + " FCFA";
+    }
+
+    function getCartTotal() {
+      return state.cart.reduce((sum, item) => sum + item.price * item.qty, 0);
+    }
+
+    function addToCart(dish) {
+      if (!dish.available) return;
+      const existing = state.cart.find(c => c.id === dish.id);
+      if (existing) {
+        existing.qty += 1;
+      } else {
+        state.cart.push({ id: dish.id, name: dish.name, price: dish.price, qty: 1, qrScanned: state.qrUnlocked });
+      }
+      saveState();
+      render();
+    }
+
+    function changeCartQty(id, delta) {
+      const idx = state.cart.findIndex(c => c.id === id);
+      if (idx === -1) return;
+      state.cart[idx].qty += delta;
+      if (state.cart[idx].qty <= 0) {
+        state.cart.splice(idx, 1);
+      }
+      saveState();
+      render();
+    }
+
+    function openMenu(mode) {
+      if (mode === "daily" && !state.qrUnlocked) {
+        state.modal = "qrScan";
+        render();
+        return;
+      }
+      state.menuMode = mode;
+      state.categoryFilter = "Tout";
+      state.clientScreen = "menu";
+      saveState();
+      render();
+    }
+
+    function completeQrScan(tableName) {
+      state.selectedTable = tableName || state.selectedTable || "Table 1";
+      state.qrUnlocked = true;
+      state.qrTableScanned = state.selectedTable;
+      state.menuMode = "daily";
+      state.categoryFilter = "Tout";
+      state.clientScreen = "menu";
+      state.modal = null;
+      if (state.tables[state.selectedTable]) {
+        state.tables[state.selectedTable].qrScanned = true;
+      }
+      saveState();
+      render();
+    }
+
+    function submitOrder() {
+      const total = getCartTotal();
+      if (total <= 0) return;
+
+      const tKey = state.selectedTable || "Table 1";
+      const tableObj = state.tables[tKey] || { status: "libre", total: 0, items: [], method: null, qrScanned: false };
+      const mergedItems = tableObj.items.concat(state.cart.map(i => ({ name: i.name, qty: i.qty, price: i.price })));
+
+      if (state.paymentMethod === "Espèces") {
+        tableObj.status = "especes";
+        tableObj.total += total;
+        tableObj.items = mergedItems;
+        tableObj.method = "Espèces";
+        tableObj.qrScanned = tableObj.qrScanned || state.qrUnlocked;
+      } else {
+        tableObj.status = "paye";
+        tableObj.total += total;
+        tableObj.items = mergedItems;
+        tableObj.method = state.paymentMethod;
+        tableObj.qrScanned = tableObj.qrScanned || state.qrUnlocked;
+        if (state.paymentMethod === "MTN MoMo") state.totals.momo += total;
+        if (state.paymentMethod === "Airtel Money") state.totals.airtel += total;
+      }
+
+      state.tables[tKey] = tableObj;
+      state.lastReceipt = {
+        id: "CMD-" + Math.floor(1000 + Math.random() * 9000),
+        table: tKey,
+        clientName: state.clientName.trim(),
+        items: state.cart.slice(),
+        total,
+        method: state.paymentMethod,
+        phone: state.phoneNumber.trim(),
+        qrScanned: state.qrUnlocked,
+        time: new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })
+      };
+      state.cart = [];
+      state.clientScreen = "receipt";
+      saveState();
+      render();
+    }
+
+    function collectCashTable(tableKey, freeAfter) {
+      const t = state.tables[tableKey];
+      if (!t || t.total <= 0) return;
+      if (t.status === "especes") {
+        state.totals.especes += t.total;
+      }
+      if (freeAfter) {
+        state.tables[tableKey] = { status: "libre", total: 0, items: [], method: null, qrScanned: false };
+      } else {
+        t.status = "paye";
+        t.method = t.method || "Espèces";
+      }
+      saveState();
+      render();
+    }
+
+    function closeZReport() {
+      const totalEncaisse = state.totals.momo + state.totals.airtel + state.totals.especes;
+      state.zHistory.unshift({
+        date: new Date().toLocaleString("fr-FR"),
+        momo: state.totals.momo,
+        airtel: state.totals.airtel,
+        especes: state.totals.especes,
+        total: totalEncaisse
+      });
+      state.totals = { momo: 0, airtel: 0, especes: 0 };
+      for (const key of Object.keys(state.tables)) {
+        state.tables[key] = { status: "libre", total: 0, items: [], method: null, qrScanned: false };
+      }
+      saveState();
+      render();
+    }
+
+    function resetFullDemo() {
+      localStorage.removeItem(STORAGE_KEY);
+      state = buildFreshState();
+      render();
+    }
+
+    function render() {
+      const root = document.getElementById("app");
+      const pendingCashCount = Object.values(state.tables).filter(t => t.status === "especes").length;
+
+      let html = `
+        <header class="bg-stone-900 text-white rounded-2xl p-4 mb-5 flex flex-wrap items-center justify-between gap-3 shadow">
+          <div class="flex items-center gap-3">
+            <div class="w-11 h-11 rounded-xl bg-amber-500 text-stone-950 font-extrabold flex items-center justify-center text-lg">JÉ</div>
+            <div>
+              <div class="font-bold text-lg leading-tight">Le Jardin d'Ébène — Resto Manager Pro</div>
+              <div class="text-xs text-stone-300">Commandes à table • Menu du Jour via QR • Caisse & Rapport Z</div>
+            </div>
+          </div>
+          <div class="flex items-center gap-2">
+            ${state.view === "client" ? `
+              <button onclick="state.modal='pin'; render();" class="px-3.5 py-2 rounded-xl bg-stone-800 hover:bg-stone-700 text-sm font-semibold flex items-center gap-2 border border-stone-700">
+                <span>🔒 Accès Gérant</span>
+                ${pendingCashCount > 0 ? `<span class="bg-amber-500 text-stone-950 text-xs font-bold px-2 py-0.5 rounded-full">${pendingCashCount}</span>` : ""}
+              </button>
+            ` : `
+              <button onclick="state.view='client'; state.clientScreen='home'; render();" class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-stone-950 text-sm font-bold">
+                ← Retour Vue Client
+              </button>
+            `}
+          </div>
+        </header>
+      `;
+
+      if (state.view === "client") {
+        html += renderClientView();
+      } else {
+        html += renderManagerView();
+      }
+
+      if (state.modal === "pin") {
+        html += `
+          <div class="fixed inset-0 bg-black/60 flex items-center justify-center p-4 z-50">
+            <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-xl">
+              <h3 class="text-lg font-bold mb-1">Accès Gérant (Code PIN)</h3>
+              <p class="text-sm text-stone-500 mb-4">Entrez le code PIN de démonstration : <strong>1234</strong></p>
+              <input id="pinInput" type="password" maxlength="6" placeholder="••••" class="w-full border rounded-xl px-4 py-2.5 text-center text-lg tracking-widest mb-3" />
+              <p id="pinError" class="text-xs text-red-600 mb-3 hidden">Code PIN incorrect. Utilisez 1234.</p>
+              <div class="flex gap-2">
+                <button onclick="state.modal=null; render();" class="flex-1 py-2.5 rounded-xl border font-semibold text-sm">Annuler</button>
+                <button onclick="
+                  const val = document.getElementById('pinInput').value.trim();
+                  if (val === '1234') {
+                    state.managerUnlocked = true;
+                    state.view = 'manager';
+                    state.modal = null;
+                    saveState();
+                    render();
+                  } else {
+                    document.getElementById('pinError').classList.remove('hidden');
+                  }
+                " class="flex-1 py-2.5 rounded-xl bg-stone-900 text-white font-semibold text-sm">Valider</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      if (state.modal === "qrScan") {
+        const tableOptions = Object.keys(state.tables).map(t =>
+          `<option value="${t}" ${state.selectedTable === t ? "selected" : ""}>${t}</option>`
+        ).join("");
+        html += `
+          <div class="fixed inset-0 bg-black/60 flex items-center justify-center p-4 z-50">
+            <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl">
+              <div class="flex items-center justify-between mb-3">
+                <h3 class="text-lg font-bold">Scanner le QR code de la table</h3>
+                <button onclick="state.modal=null; render();" class="text-stone-400 hover:text-stone-700 font-bold">✕</button>
+              </div>
+              <p class="text-sm text-stone-600 mb-4">Simulez le scan du QR code collé sur votre table pour déverrouiller le <strong>Menu du Jour</strong>.</p>
+              <label class="block text-xs font-bold uppercase text-stone-500 mb-1">Table scannée</label>
+              <select id="qrModalTable" class="w-full border rounded-xl px-3 py-2.5 mb-4 bg-stone-50">
+                ${tableOptions}
+              </select>
+              <div class="border-2 border-dashed border-amber-400 bg-amber-50/60 rounded-2xl p-5 text-center mb-4">
+                <div class="text-3xl mb-1">📷</div>
+                <div class="text-sm font-semibold text-stone-800">Caméra QR prête</div>
+                <div class="text-xs text-stone-500">Cliquez ci-dessous pour valider le scan de la table</div>
+              </div>
+              <div class="flex gap-2">
+                <button onclick="state.modal=null; render();" class="flex-1 py-2.5 rounded-xl border font-semibold text-sm">← Retour</button>
+                <button onclick="completeQrScan(document.getElementById('qrModalTable').value)" class="flex-1 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-stone-950 font-bold text-sm">
+                  Valider le scan QR
+                </button>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      root.innerHTML = html;
+    }
+
+    function renderClientView() {
+      const tableOptions = Object.keys(state.tables).map(t =>
+        `<option value="${t}" ${state.selectedTable === t ? "selected" : ""}>${t}</option>`
+      ).join("");
+
+      if (state.clientScreen === "home") {
+        return `
+          <div class="bg-white rounded-2xl p-6 shadow-sm border border-stone-200">
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 text-xs font-semibold mb-3">
+              ● Service en salle ouvert
+            </div>
+            <h1 class="text-2xl sm:text-3xl font-extrabold mb-2">Bienvenue au Jardin d'Ébène</h1>
+            <p class="text-stone-600 mb-6">Choisissez votre table, puis accédez au menu à la carte ou scannez le QR code de votre table pour découvrir le Menu du Jour.</p>
+
+            <div class="grid sm:grid-cols-2 gap-4 mb-6">
+              <div>
+                <label class="block text-xs font-bold uppercase text-stone-500 mb-1.5">Votre table</label>
+                <select onchange="state.selectedTable=this.value; saveState();" class="w-full border border-stone-300 rounded-xl px-3.5 py-2.5 bg-white font-medium">
+                  ${tableOptions}
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-bold uppercase text-stone-500 mb-1.5">Nom (optionnel)</label>
+                <input type="text" value="${state.clientName}" oninput="state.clientName=this.value; saveState();" placeholder="Ex. : M. Mavoungou" class="w-full border border-stone-300 rounded-xl px-3.5 py-2.5" />
+              </div>
+            </div>
+
+            <div class="grid sm:grid-cols-2 gap-4">
+              <button onclick="state.modal='qrScan'; render();" class="text-left p-5 rounded-2xl bg-amber-500 hover:bg-amber-400 text-stone-950 transition shadow-sm">
+                <div class="text-xs font-extrabold uppercase tracking-wide mb-1">QR Code Table • Menu du Jour</div>
+                <div class="text-lg font-extrabold mb-1">Scanner le QR code de la table</div>
+                <div class="text-xs text-stone-900/80">Déverrouille les plats du jour préparés aujourd'hui pour ${state.selectedTable}.</div>
+              </button>
+
+              <button onclick="openMenu('carte')" class="text-left p-5 rounded-2xl bg-stone-900 hover:bg-stone-800 text-white transition shadow-sm">
+                <div class="text-xs font-extrabold uppercase tracking-wide text-amber-400 mb-1">Commande classique</div>
+                <div class="text-lg font-extrabold mb-1">Consulter le Menu à la carte</div>
+                <div class="text-xs text-stone-300">Plats, accompagnements et boissons disponibles à la commande.</div>
+              </button>
+            </div>
+          </div>
+        `;
+      }
+
+      if (state.clientScreen === "menu") {
+        const categories = ["Tout", "Plats", "Accompagnements", "Boissons"];
+        const filtered = state.dishes.filter(d => {
+          if (state.menuMode === "daily" && !d.dailySpecial) return false;
+          if (state.categoryFilter !== "Tout" && d.category !== state.categoryFilter) return false;
+          if (state.searchQuery.trim() && !d.name.toLowerCase().includes(state.searchQuery.toLowerCase())) return false;
+          return true;
+        });
+
+        const cartCount = state.cart.reduce((s, i) => s + i.qty, 0);
+        const cartTotal = getCartTotal();
+
+        return `
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <div class="flex items-center gap-2">
+              <button onclick="state.clientScreen='home'; render();" class="px-3 py-2 rounded-xl bg-white border border-stone-300 text-sm font-semibold hover:bg-stone-50">
+                ← Accueil
+              </button>
+              <span class="px-3 py-1.5 rounded-xl bg-stone-200 text-xs font-bold">${state.selectedTable}</span>
+              ${state.qrUnlocked ? `<span class="px-3 py-1.5 rounded-xl bg-amber-100 text-amber-900 text-xs font-bold">✓ QR Scanné</span>` : ""}
+            </div>
+
+            <div class="flex items-center gap-2">
+              ${state.qrUnlocked ? (
+                state.menuMode === "daily"
+                  ? `<button onclick="openMenu('carte')" class="px-3 py-2 rounded-xl bg-stone-900 text-white text-xs font-bold">Voir aussi le Menu à la carte →</button>`
+                  : `<button onclick="openMenu('daily')" class="px-3 py-2 rounded-xl bg-amber-500 text-stone-950 text-xs font-bold">← Revenir au Menu du Jour</button>`
+              ) : `
+                <button onclick="state.modal='qrScan'; render();" class="px-3 py-2 rounded-xl bg-amber-100 text-amber-900 text-xs font-bold hover:bg-amber-200">
+                  📷 Scanner QR (Menu du Jour)
+                </button>
+              `}
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl p-5 shadow-sm border border-stone-200 mb-5">
+            <div class="f
